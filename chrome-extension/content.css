@@ -1,0 +1,228 @@
+.hrl-scan-button {
+  position: fixed;
+  z-index: 2147483647;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #b42318;
+  border-radius: 6px;
+  background: #fff;
+  color: #b42318;
+  box-shadow: 0 6px 18px rgba(16, 24, 40, 0.18);
+  cursor: pointer;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 9px 10px;
+  transform: translateY(-100%);
+}
+
+.hrl-scan-button.hrl-fallback-position {
+  bottom: 18px;
+  right: 18px;
+  top: auto;
+  left: auto;
+  transform: none;
+}
+
+.hrl-scan-button:hover {
+  background: #fff5f3;
+}
+
+.hrl-scan-button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.hrl-highlight-wrap {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2147483645;
+  overflow: hidden;
+}
+
+.hrl-highlight-backdrop {
+  box-sizing: border-box;
+  min-height: 100%;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.hrl-risk-mark {
+  color: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #d92d20;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+.hrl-risk-mark:hover {
+  text-decoration-color: #912018;
+  text-decoration-thickness: 2px;
+}
+
+.hrl-risk-tooltip {
+  position: absolute;
+  z-index: 2147483647;
+  display: none;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 28px));
+  border: 1px solid #f04438;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.22);
+  color: #101828;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 10px 12px;
+}
+
+.hrl-risk-tooltip-pinned {
+  padding-right: 28px;
+}
+
+.hrl-risk-tooltip strong {
+  color: #b42318;
+  display: block;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.hrl-risk-tooltip div + strong {
+  margin-top: 8px;
+}
+
+.hrl-tooltip-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #667085;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.hrl-tooltip-close:hover {
+  background: #f2f4f7;
+  color: #101828;
+}
+
+.hrl-tooltip-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hrl-tooltip-btn {
+  flex: 1;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.hrl-tooltip-btn:hover {
+  background: #f9fafb;
+}
+
+.hrl-tooltip-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.hrl-tooltip-btn-primary {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+.hrl-tooltip-btn-primary:hover {
+  background: #912018;
+}
+
+.hrl-tooltip-btn-primary:disabled {
+  background: #f04438;
+  border-color: #f04438;
+  opacity: 0.5;
+}
+
+.hrl-results-badge {
+  position: fixed;
+  z-index: 2147483646;
+  display: none;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.22);
+  color: #344054;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 10px 12px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.hrl-badge-icon {
+  flex: 0 0 auto;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.hrl-badge-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hrl-badge-warning {
+  border: 1px solid #f79009;
+  color: #b54708;
+}
+
+.hrl-badge-warning .hrl-badge-icon {
+  color: #f79009;
+}
+
+.hrl-badge-success {
+  border: 1px solid #12b76a;
+  color: #067647;
+}
+
+.hrl-badge-success .hrl-badge-icon {
+  color: #12b76a;
+}
+
+.hrl-badge-error {
+  border: 1px solid #f04438;
+  color: #b42318;
+}
+
+.hrl-badge-error .hrl-badge-icon {
+  color: #d92d20;
+}
