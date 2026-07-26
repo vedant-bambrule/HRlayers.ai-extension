@@ -1,7 +1,9 @@
 const SUPABASE_EDGE_FUNCTION_URL = "https://qpssuuyaposkzzvgxwha.functions.supabase.co/process-memo";
 const SUPABASE_EDGE_FUNCTION_URL_ALT = "https://qpssuuyaposkzzvgxwha.supabase.co/functions/v1/process-memo";
 // Optional: set this if your Supabase function is not public and requires an anon key.
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFwc3N1dXlhcG9za3p6dmd4d2hhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0MTE4MTgsImV4cCI6MjA5Nzk4NzgxOH0.N50kJL-nWpWjCghDn4V6JuX8CKOL1u7GjJh3RrnJ_xU";
+// Uses the project's publishable key — the legacy JWT-format anon key is rejected
+// by the gateway on this project (returns 401 INVALID_CREDENTIALS).
+const SUPABASE_ANON_KEY = "sb_publishable_xIq_B-qlzdyy8sXo5phy1A_0-obhFKW";
 
 let activeTextarea = null;
 let scanButton = null;
