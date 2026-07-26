@@ -356,3 +356,40 @@
   display: flex;
   gap: 8px;
 }
+
+.hrl-panel-safe {
+  border: 1px solid #12b76a;
+}
+
+.hrl-panel-title-safe {
+  color: #067647;
+}
+
+.hrl-panel-safe-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 20px 28px;
+}
+
+.hrl-panel-safe-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #ecfdf3;
+  color: #12b76a;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.hrl-panel-safe-message {
+  font-size: 13px;
+  font-weight: 600;
+  color: #344054;
+  line-height: 1.5;
+}

@@ -219,7 +219,9 @@ async function scanActiveTextarea() {
       renderPanel();
       showPanel();
     } else {
-      showButtonMessage("No landmines found", 2000);
+      renderSafePanel();
+      showPanel();
+      window.setTimeout(hidePanel, 3500);
     }
   } catch (error) {
     console.error("[HR Layers] Landmine scan failed:", error);
@@ -642,7 +644,43 @@ function hideTooltip() {
 // --- Review panel: lists every flagged sentence at once, with Insert/Ignore
 // per item and an Accept all shortcut. Closes itself once the list is empty.
 
+function renderSafePanel() {
+  panel.classList.add("hrl-panel-safe");
+  panel.replaceChildren();
+
+  const header = document.createElement("div");
+  header.className = "hrl-panel-header";
+
+  const title = document.createElement("div");
+  title.className = "hrl-panel-title hrl-panel-title-safe";
+  title.textContent = "Legal Risk Review";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "hrl-panel-close";
+  closeBtn.textContent = "×";
+  closeBtn.setAttribute("aria-label", "Close");
+  closeBtn.addEventListener("click", hidePanel);
+
+  header.append(title, closeBtn);
+
+  const body = document.createElement("div");
+  body.className = "hrl-panel-safe-body";
+
+  const icon = document.createElement("div");
+  icon.className = "hrl-panel-safe-icon";
+  icon.textContent = "✓";
+
+  const message = document.createElement("div");
+  message.className = "hrl-panel-safe-message";
+  message.textContent = "This memo looks safe — no legal risks detected.";
+
+  body.append(icon, message);
+  panel.append(header, body);
+}
+
 function renderPanel() {
+  panel.classList.remove("hrl-panel-safe");
   panel.replaceChildren();
 
   const header = document.createElement("div");
