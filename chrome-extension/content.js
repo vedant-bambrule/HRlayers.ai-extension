@@ -92,10 +92,10 @@ function setActiveTextarea(textarea) {
   if (activeTextarea !== textarea) {
     unpinTooltip();
     hideResultsBadge();
+    latestRisks = [];
   }
 
   activeTextarea = textarea;
-  latestRisks = [];
   ensureOverlay();
   attachTextareaListeners(activeTextarea);
   syncUi();
