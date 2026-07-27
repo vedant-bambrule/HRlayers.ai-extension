@@ -5,7 +5,7 @@ const SUPABASE_EDGE_FUNCTION_URL_ALT = "https://qpssuuyaposkzzvgxwha.supabase.co
 // by the gateway on this project (returns 401 INVALID_CREDENTIALS).
 const SUPABASE_ANON_KEY = "sb_publishable_xIq_B-qlzdyy8sXo5phy1A_0-obhFKW";
 
-let activeTextarea = null;
+let activeEditable = null;
 let scanButton = null;
 let tooltip = null;
 let panel = null;
@@ -23,7 +23,7 @@ function init() {
   scanButton.className = "hrl-scan-button";
   scanButton.textContent = "Scan for Landmines";
   scanButton.addEventListener("mousedown", (event) => event.preventDefault());
-  scanButton.addEventListener("click", scanActiveTextarea);
+  scanButton.addEventListener("click", scanActiveEditable);
 
   tooltip = document.createElement("div");
   tooltip.className = "hrl-risk-tooltip";
@@ -39,35 +39,38 @@ function init() {
   document.documentElement.append(scanButton, tooltip, panel);
 
   document.addEventListener("focusin", handleFocusIn, true);
-  document.addEventListener("click", handlePossibleTextareaInteraction, true);
+  document.addEventListener("click", handlePossibleEditableInteraction, true);
   document.addEventListener("click", handleDocumentClickForTooltip, true);
-  document.addEventListener("keyup", handlePossibleTextareaInteraction, true);
+  document.addEventListener("keyup", handlePossibleEditableInteraction, true);
   document.addEventListener("keydown", handleDocumentKeydown, true);
   document.addEventListener("focusout", handleFocusOut, true);
   document.addEventListener("scroll", syncUi, true);
   window.addEventListener("resize", syncUi);
 
   window.setInterval(() => {
-    if (isSupportedTextarea(document.activeElement)) {
-      setActiveTextarea(document.activeElement);
+    const root = findEditableRoot(document.activeElement);
+    if (root) {
+      setActiveEditable(root);
     }
   }, 800);
 }
 
 function handleFocusIn(event) {
-  if (!isSupportedTextarea(event.target)) {
+  const root = findEditableRoot(event.target);
+  if (!root) {
     return;
   }
 
-  setActiveTextarea(event.target);
+  setActiveEditable(root);
 }
 
-function handlePossibleTextareaInteraction(event) {
-  if (!isSupportedTextarea(event.target)) {
+function handlePossibleEditableInteraction(event) {
+  const root = findEditableRoot(event.target);
+  if (!root) {
     return;
   }
 
-  setActiveTextarea(event.target);
+  setActiveEditable(root);
 }
 
 function handleDocumentClickForTooltip(event) {
@@ -88,39 +91,39 @@ function handleDocumentKeydown(event) {
   }
 }
 
-function setActiveTextarea(textarea) {
-  if (activeTextarea !== textarea) {
+function setActiveEditable(el) {
+  if (activeEditable !== el) {
     unpinTooltip();
     hidePanel();
     latestRisks = [];
   }
 
-  activeTextarea = textarea;
+  activeEditable = el;
   ensureOverlay();
-  attachTextareaListeners(activeTextarea);
+  attachEditableListeners(activeEditable);
   syncUi();
 }
 
 function handleFocusOut(event) {
-  if (event.target !== activeTextarea) {
+  if (event.target !== activeEditable) {
     return;
   }
 
   window.setTimeout(() => {
-    if (document.activeElement !== activeTextarea && !panel.contains(document.activeElement)) {
+    if (document.activeElement !== activeEditable && !panel.contains(document.activeElement)) {
       hideScanButton();
       unpinTooltip();
     }
   }, 120);
 }
 
-function attachTextareaListeners(textarea) {
-  if (textarea.dataset.hrlListenersAttached === "true") {
+function attachEditableListeners(el) {
+  if (el.dataset.hrlListenersAttached === "true") {
     return;
   }
 
-  textarea.dataset.hrlListenersAttached = "true";
-  textarea.addEventListener("input", () => {
+  el.dataset.hrlListenersAttached = "true";
+  el.addEventListener("input", () => {
     if (isApplyingRewrite) {
       // Our own applyRewrite() already updated latestRisks/highlights precisely;
       // this input event is just the synthetic one it dispatched.
@@ -134,15 +137,15 @@ function attachTextareaListeners(textarea) {
     renderHighlights();
     syncUi();
   });
-  textarea.addEventListener("scroll", syncOverlayScroll);
+  el.addEventListener("scroll", syncOverlayScroll);
 }
 
-async function scanActiveTextarea() {
-  if (!activeTextarea || scanButton.disabled) {
+async function scanActiveEditable() {
+  if (!activeEditable || scanButton.disabled) {
     return;
   }
 
-  const memoText = activeTextarea.value.trim();
+  const memoText = getEditableValue(activeEditable).trim();
 
   if (!memoText) {
     showButtonMessage("Nothing to scan", 1200);
@@ -212,7 +215,7 @@ async function scanActiveTextarea() {
       throw new Error(`HTTP ${response.status}: ${errorDetail}`);
     }
 
-    latestRisks = normalizeRisks(result, activeTextarea.value);
+    latestRisks = normalizeRisks(result, getEditableValue(activeEditable));
     renderHighlights();
 
     if (latestRisks.length) {
@@ -322,11 +325,11 @@ function ensureOverlay() {
 }
 
 function renderHighlights() {
-  if (!activeTextarea || !overlayBackdrop) {
+  if (!activeEditable || !overlayBackdrop) {
     return;
   }
 
-  const sourceText = activeTextarea.value;
+  const sourceText = getEditableValue(activeEditable);
   overlayBackdrop.replaceChildren();
 
   let cursor = 0;
@@ -374,7 +377,7 @@ function renderHighlights() {
 }
 
 function syncUi() {
-  if (!activeTextarea || !document.documentElement.contains(activeTextarea)) {
+  if (!activeEditable || !document.documentElement.contains(activeEditable)) {
     hideScanButton();
     if (overlay) {
       overlay.style.display = "none";
@@ -388,12 +391,12 @@ function syncUi() {
 }
 
 function syncOverlayStyle() {
-  if (!activeTextarea || !overlay || !overlayBackdrop) {
+  if (!activeEditable || !overlay || !overlayBackdrop) {
     return;
   }
 
-  const rect = activeTextarea.getBoundingClientRect();
-  const computedStyle = window.getComputedStyle(activeTextarea);
+  const rect = activeEditable.getBoundingClientRect();
+  const computedStyle = window.getComputedStyle(activeEditable);
 
   overlay.style.display = latestRisks.length ? "block" : "none";
   overlay.style.left = `${rect.left + window.scrollX}px`;
@@ -401,8 +404,8 @@ function syncOverlayStyle() {
   overlay.style.width = `${rect.width}px`;
   overlay.style.height = `${rect.height}px`;
 
-  overlayBackdrop.style.width = `${activeTextarea.scrollWidth}px`;
-  overlayBackdrop.style.minHeight = `${activeTextarea.scrollHeight}px`;
+  overlayBackdrop.style.width = `${activeEditable.scrollWidth}px`;
+  overlayBackdrop.style.minHeight = `${activeEditable.scrollHeight}px`;
   overlayBackdrop.style.padding = computedStyle.padding;
   overlayBackdrop.style.border = computedStyle.border;
   overlayBackdrop.style.font = computedStyle.font;
@@ -412,15 +415,15 @@ function syncOverlayStyle() {
 }
 
 function syncOverlayScroll() {
-  if (!activeTextarea || !overlayBackdrop) {
+  if (!activeEditable || !overlayBackdrop) {
     return;
   }
 
-  overlayBackdrop.style.transform = `translate(${-activeTextarea.scrollLeft}px, ${-activeTextarea.scrollTop}px)`;
+  overlayBackdrop.style.transform = `translate(${-activeEditable.scrollLeft}px, ${-activeEditable.scrollTop}px)`;
 }
 
 function positionScanButton() {
-  const rect = activeTextarea.getBoundingClientRect();
+  const rect = activeEditable.getBoundingClientRect();
   scanButton.style.display = "inline-flex";
   scanButton.classList.remove("hrl-fallback-position");
 
@@ -507,37 +510,24 @@ function showRiskTooltip(risk, { pinned = false, anchorRect = null, clientX, cli
   }
 }
 
-// Replaces risk.dangerousText with risk.suggestedSafeRewrite in the textarea,
-// then shifts every remaining risk that comes after it by the resulting
-// length delta so their highlighted positions stay correct. This lets the
-// panel resolve issues one at a time (or all at once) without losing track
-// of the others, instead of wiping every highlight on any edit.
+// Replaces risk.dangerousText with risk.suggestedSafeRewrite in the active
+// editable, then shifts every remaining risk that comes after it by the
+// resulting length delta so their highlighted positions stay correct. This
+// lets the panel resolve issues one at a time (or all at once) without
+// losing track of the others, instead of wiping every highlight on any edit.
 function applyRewrite(risk) {
-  if (!activeTextarea || !risk.suggestedSafeRewrite) {
+  if (!activeEditable || !risk.suggestedSafeRewrite) {
     return;
   }
 
-  const nativeValueSetter = Object.getOwnPropertyDescriptor(
-    window.HTMLTextAreaElement.prototype,
-    "value",
-  )?.set;
-
-  const value = activeTextarea.value;
+  const value = getEditableValue(activeEditable);
   const newValue = value.slice(0, risk.start) + risk.suggestedSafeRewrite + value.slice(risk.end);
   const delta = risk.suggestedSafeRewrite.length - (risk.end - risk.start);
-  const cursorPos = risk.start + risk.suggestedSafeRewrite.length;
 
   isApplyingRewrite = true;
 
-  if (nativeValueSetter) {
-    nativeValueSetter.call(activeTextarea, newValue);
-  } else {
-    activeTextarea.value = newValue;
-  }
-
-  activeTextarea.focus();
-  activeTextarea.setSelectionRange(cursorPos, cursorPos);
-  activeTextarea.dispatchEvent(new Event("input", { bubbles: true }));
+  setEditableValue(activeEditable, newValue, risk.start + risk.suggestedSafeRewrite.length);
+  dispatchEditableInput(activeEditable);
 
   latestRisks = latestRisks
     .filter((r) => r !== risk)
@@ -820,6 +810,70 @@ function showButtonMessage(message, duration) {
   }, duration);
 }
 
-function isSupportedTextarea(target) {
-  return target instanceof HTMLTextAreaElement && !target.readOnly && !target.disabled;
+// --- Editable abstraction: makes the rest of the file work identically for
+// a native <textarea> and for a contenteditable region (Gmail compose,
+// Notion, Slack, Outlook web, etc). Google Docs' document body is a special
+// case: it's rendered on an internal canvas, not real editable DOM text, so
+// no content script (this one included) can read or write it this way.
+
+function findEditableRoot(target) {
+  if (target instanceof HTMLTextAreaElement) {
+    return !target.readOnly && !target.disabled ? target : null;
+  }
+
+  if (target instanceof HTMLElement && target.isContentEditable) {
+    return target.closest('[contenteditable="true"], [contenteditable=""]') || target;
+  }
+
+  return null;
+}
+
+function getEditableValue(el) {
+  return el instanceof HTMLTextAreaElement ? el.value : el.innerText;
+}
+
+function setEditableValue(el, newValue, cursorPos) {
+  if (el instanceof HTMLTextAreaElement) {
+    const nativeValueSetter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
+
+    if (nativeValueSetter) {
+      nativeValueSetter.call(el, newValue);
+    } else {
+      el.value = newValue;
+    }
+
+    el.focus();
+    el.setSelectionRange(cursorPos, cursorPos);
+    return;
+  }
+
+  el.innerText = newValue;
+  el.focus();
+  placeCaretAtEnd(el);
+}
+
+function placeCaretAtEnd(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function dispatchEditableInput(el) {
+  if (el instanceof HTMLTextAreaElement) {
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+
+  try {
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+  } catch {
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
 }
