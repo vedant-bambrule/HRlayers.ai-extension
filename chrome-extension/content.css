@@ -66,6 +66,24 @@
   text-decoration-thickness: 2px;
 }
 
+/* Used for contenteditable editors (Gmail, Notion, Slack, etc) instead of
+   the mirror-overlay technique above: wraps the real text in place, so
+   there's no separate copy to keep pixel-aligned with the original. */
+.hrl-risk-mark-inline {
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #d92d20;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+.hrl-risk-mark-inline:hover {
+  text-decoration-color: #912018;
+  text-decoration-thickness: 2px;
+}
+
 .hrl-risk-tooltip {
   position: absolute;
   z-index: 2147483647;

@@ -78,7 +78,11 @@ function handleDocumentClickForTooltip(event) {
     return;
   }
 
-  if (tooltip.contains(event.target) || event.target?.classList?.contains("hrl-risk-mark")) {
+  if (
+    tooltip.contains(event.target) ||
+    event.target?.classList?.contains("hrl-risk-mark") ||
+    event.target?.classList?.contains("hrl-risk-mark-inline")
+  ) {
     return;
   }
 
@@ -324,8 +328,56 @@ function ensureOverlay() {
   document.documentElement.append(overlay);
 }
 
+// Highlighting works differently depending on element type:
+// - <textarea> can't render child elements, so we draw a separate invisible
+//   mirror layer on top of it (renderOverlayHighlights). This only lines up
+//   pixel-for-pixel because a textarea is one simple text box.
+// - contenteditable elements (Gmail, Notion, Slack...) CAN contain real child
+//   elements, so we wrap the risky text directly in the live DOM instead
+//   (renderInlineHighlights). A mirror layer doesn't work reliably there:
+//   these editors build each line as its own block with spacing our mirror
+//   can't replicate, so the copy drifts out of alignment with the real text
+//   further down the document, producing visible "ghost" duplicate text.
 function renderHighlights() {
-  if (!activeEditable || !overlayBackdrop) {
+  if (!activeEditable) {
+    return;
+  }
+
+  if (activeEditable instanceof HTMLTextAreaElement) {
+    renderOverlayHighlights();
+  } else {
+    renderInlineHighlights();
+  }
+}
+
+function attachMarkListeners(mark, risk) {
+  mark.addEventListener("mouseenter", (event) => {
+    if (pinnedRisk) {
+      return;
+    }
+    showRiskTooltip(risk, { clientX: event.clientX, clientY: event.clientY });
+  });
+  mark.addEventListener("mousemove", (event) => {
+    if (pinnedRisk) {
+      return;
+    }
+    positionTooltip(event.clientX, event.clientY);
+  });
+  mark.addEventListener("mouseleave", () => {
+    if (pinnedRisk) {
+      return;
+    }
+    hideTooltip();
+  });
+  mark.addEventListener("click", (event) => {
+    event.stopPropagation();
+    pinnedRisk = risk;
+    showRiskTooltip(risk, { pinned: true, anchorRect: mark.getBoundingClientRect() });
+  });
+}
+
+function renderOverlayHighlights() {
+  if (!overlayBackdrop) {
     return;
   }
 
@@ -343,29 +395,7 @@ function renderHighlights() {
     const mark = document.createElement("span");
     mark.className = "hrl-risk-mark";
     mark.textContent = sourceText.slice(risk.start, risk.end);
-    mark.addEventListener("mouseenter", (event) => {
-      if (pinnedRisk) {
-        return;
-      }
-      showRiskTooltip(risk, { clientX: event.clientX, clientY: event.clientY });
-    });
-    mark.addEventListener("mousemove", (event) => {
-      if (pinnedRisk) {
-        return;
-      }
-      positionTooltip(event.clientX, event.clientY);
-    });
-    mark.addEventListener("mouseleave", () => {
-      if (pinnedRisk) {
-        return;
-      }
-      hideTooltip();
-    });
-    mark.addEventListener("click", (event) => {
-      event.stopPropagation();
-      pinnedRisk = risk;
-      showRiskTooltip(risk, { pinned: true, anchorRect: mark.getBoundingClientRect() });
-    });
+    attachMarkListeners(mark, risk);
     overlayBackdrop.append(mark);
 
     cursor = risk.end;
@@ -374,6 +404,86 @@ function renderHighlights() {
   overlayBackdrop.append(document.createTextNode(sourceText.slice(cursor) || " "));
   syncOverlayStyle();
   syncOverlayScroll();
+}
+
+// Wraps each risky phrase directly in the real DOM with an
+// hrl-risk-mark-inline span, instead of mirroring text in a separate layer.
+function renderInlineHighlights() {
+  unwrapInlineMarks(activeEditable);
+
+  if (overlay) {
+    overlay.style.display = "none";
+  }
+
+  if (!latestRisks.length) {
+    return;
+  }
+
+  const { map } = extractFlatText(activeEditable);
+
+  const resolved = [];
+  let cursor = 0;
+  for (const risk of latestRisks) {
+    if (risk.start < cursor) {
+      continue;
+    }
+
+    const startPoint = resolveOffset(map, risk.start);
+    const endPoint = resolveOffset(map, risk.end);
+
+    if (!startPoint || !endPoint) {
+      continue;
+    }
+
+    resolved.push({ risk, startPoint, endPoint });
+    cursor = risk.end;
+  }
+
+  // Wrap in reverse document order: mutating a later range never moves the
+  // text nodes an earlier (still-unprocessed) range points at, so this keeps
+  // every resolved (node, offset) pair valid until its own turn.
+  for (let i = resolved.length - 1; i >= 0; i -= 1) {
+    const { risk, startPoint, endPoint } = resolved[i];
+    wrapRange(startPoint, endPoint, risk);
+  }
+}
+
+function wrapRange(startPoint, endPoint, risk) {
+  const range = document.createRange();
+
+  try {
+    range.setStart(startPoint.node, startPoint.offsetInNode);
+    range.setEnd(endPoint.node, endPoint.offsetInNode);
+  } catch (error) {
+    console.error("[HR Layers] Could not resolve highlight range:", error);
+    return;
+  }
+
+  const mark = document.createElement("span");
+  mark.className = "hrl-risk-mark-inline";
+  attachMarkListeners(mark, risk);
+
+  const contents = range.extractContents();
+  mark.appendChild(contents);
+  range.insertNode(mark);
+}
+
+function unwrapInlineMarks(root) {
+  const marks = root.querySelectorAll(".hrl-risk-mark-inline");
+
+  for (const mark of marks) {
+    const parent = mark.parentNode;
+    if (!parent) {
+      continue;
+    }
+
+    while (mark.firstChild) {
+      parent.insertBefore(mark.firstChild, mark);
+    }
+    parent.removeChild(mark);
+  }
+
+  root.normalize();
 }
 
 function syncUi() {
@@ -391,7 +501,12 @@ function syncUi() {
 }
 
 function syncOverlayStyle() {
-  if (!activeEditable || !overlay || !overlayBackdrop) {
+  if (!overlay || !overlayBackdrop) {
+    return;
+  }
+
+  if (!activeEditable || !(activeEditable instanceof HTMLTextAreaElement)) {
+    overlay.style.display = "none";
     return;
   }
 
@@ -415,7 +530,7 @@ function syncOverlayStyle() {
 }
 
 function syncOverlayScroll() {
-  if (!activeEditable || !overlayBackdrop) {
+  if (!activeEditable || !overlayBackdrop || !(activeEditable instanceof HTMLTextAreaElement)) {
     return;
   }
 
@@ -829,7 +944,85 @@ function findEditableRoot(target) {
 }
 
 function getEditableValue(el) {
-  return el instanceof HTMLTextAreaElement ? el.value : el.innerText;
+  return el instanceof HTMLTextAreaElement ? el.value : extractFlatText(el).text;
+}
+
+// Walks a contenteditable's DOM once, building both the plain-text string we
+// send to the API AND a map of which text node (and offset within it) each
+// character came from. Using our own walker (instead of the browser's
+// innerText) guarantees the returned text and the map always agree with each
+// other, since both come from the exact same pass — that's what lets
+// renderInlineHighlights() turn a risk's start/end back into a real DOM Range.
+function extractFlatText(root) {
+  const map = [];
+  let text = "";
+
+  function isBlockElement(node) {
+    if (node.tagName === "BR") {
+      return false;
+    }
+    const display = window.getComputedStyle(node).display;
+    return (
+      display === "block" ||
+      display === "list-item" ||
+      display === "flex" ||
+      display === "grid" ||
+      node.tagName === "DIV" ||
+      node.tagName === "P"
+    );
+  }
+
+  function walk(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node.data.length > 0) {
+        map.push({ node, mapStart: text.length, mapEnd: text.length + node.data.length });
+        text += node.data;
+      }
+      return;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return;
+    }
+
+    if (node.tagName === "BR") {
+      text += "\n";
+      return;
+    }
+
+    const isBlock = node !== root && isBlockElement(node);
+
+    if (isBlock && text.length > 0 && !text.endsWith("\n")) {
+      text += "\n";
+    }
+
+    for (const child of node.childNodes) {
+      walk(child);
+    }
+
+    if (isBlock && text.length > 0 && !text.endsWith("\n")) {
+      text += "\n";
+    }
+  }
+
+  walk(root);
+
+  return { text: text.replace(/\n+$/g, ""), map };
+}
+
+function resolveOffset(map, offset) {
+  for (const entry of map) {
+    if (offset < entry.mapEnd) {
+      return { node: entry.node, offsetInNode: Math.max(0, offset - entry.mapStart) };
+    }
+  }
+
+  const last = map[map.length - 1];
+  if (!last) {
+    return null;
+  }
+
+  return { node: last.node, offsetInNode: last.node.data.length };
 }
 
 function setEditableValue(el, newValue, cursorPos) {
