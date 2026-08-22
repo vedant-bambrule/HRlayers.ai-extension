@@ -17,7 +17,7 @@ const corsHeaders = {
 };
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const MODEL = Deno.env.get("openrouter_model") ?? "openai/gpt-oss-20b:free";
+const MODEL = Deno.env.get("openrouter_model") ?? "nvidia/nemotron-3-super-120b-a12b:free";
 
 const SYSTEM_PROMPT = `
 You are Inhouse, an AI employment-document compliance reviewer.
