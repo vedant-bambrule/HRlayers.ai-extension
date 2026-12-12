@@ -1,10 +1,3 @@
-const SUPABASE_EDGE_FUNCTION_URL = "https://qpssuuyaposkzzvgxwha.functions.supabase.co/process-memo";
-const SUPABASE_EDGE_FUNCTION_URL_ALT = "https://qpssuuyaposkzzvgxwha.supabase.co/functions/v1/process-memo";
-// Optional: set this if your Supabase function is not public and requires an anon key.
-// Uses the project's publishable key — the legacy JWT-format anon key is rejected
-// by the gateway on this project (returns 401 INVALID_CREDENTIALS).
-const SUPABASE_ANON_KEY = "sb_publishable_xIq_B-qlzdyy8sXo5phy1A_0-obhFKW";
-
 let activeEditable = null;
 let scanButton = null;
 let tooltip = null;
@@ -162,64 +155,16 @@ async function scanActiveEditable() {
   unpinTooltip();
 
   try {
-    const headers = {
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-    };
-
-    if (SUPABASE_ANON_KEY) {
-      headers["apikey"] = SUPABASE_ANON_KEY;
-      headers["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
-    }
-
-    console.debug("[HR Layers] Supabase request", {
-      url: SUPABASE_EDGE_FUNCTION_URL,
-      usesAuth: Boolean(SUPABASE_ANON_KEY),
+    const response = await chrome.runtime.sendMessage({
+      type: "HRLAYERS_SCAN",
+      memoText,
     });
 
-    let response = await fetch(SUPABASE_EDGE_FUNCTION_URL, {
-      method: "POST",
-      mode: "cors",
-      cache: "no-cache",
-      headers,
-      body: JSON.stringify({ memo_text: memoText }),
-    });
-
-    if (response.status === 401 && SUPABASE_EDGE_FUNCTION_URL_ALT) {
-      console.debug("[HR Layers] Retrying with alternate Supabase function host");
-      response = await fetch(SUPABASE_EDGE_FUNCTION_URL_ALT, {
-        method: "POST",
-        mode: "cors",
-        cache: "no-cache",
-        headers,
-        body: JSON.stringify({ memo_text: memoText }),
-      });
+    if (!response?.ok) {
+      throw new Error(response?.error || "The scanner could not reach its service.");
     }
 
-    const bodyText = await response.text().catch(() => null);
-    let result = null;
-
-    if (bodyText) {
-      try {
-        result = JSON.parse(bodyText);
-      } catch {
-        result = null;
-      }
-    }
-
-    console.debug("[HR Layers] Supabase response", {
-      status: response.status,
-      ok: response.ok,
-      result,
-      bodyText,
-    });
-
-    if (!response.ok) {
-      const errorDetail = result?.error ?? bodyText ?? "Unknown error";
-      throw new Error(`HTTP ${response.status}: ${errorDetail}`);
-    }
-
-    latestRisks = normalizeRisks(result, getEditableValue(activeEditable));
+    latestRisks = normalizeRisks(response.result, getEditableValue(activeEditable));
     renderHighlights();
 
     if (latestRisks.length) {
@@ -573,12 +518,22 @@ function showRiskTooltip(risk, { pinned = false, anchorRect = null, clientX, cli
   const insertBtn = document.createElement("button");
   insertBtn.type = "button";
   insertBtn.className = "hrl-tooltip-btn hrl-tooltip-btn-primary";
-  insertBtn.textContent = "Insert rewrite";
+  insertBtn.textContent = "Replace in draft";
   insertBtn.disabled = !risk.suggestedSafeRewrite;
   insertBtn.addEventListener("click", (event) => {
     event.stopPropagation();
     unpinTooltip();
     applyRewrite(risk);
+  });
+
+  const ignoreBtn = document.createElement("button");
+  ignoreBtn.type = "button";
+  ignoreBtn.className = "hrl-tooltip-btn";
+  ignoreBtn.textContent = "Ignore";
+  ignoreBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    unpinTooltip();
+    ignoreRisk(risk);
   });
 
   const copyBtn = document.createElement("button");
@@ -591,7 +546,7 @@ function showRiskTooltip(risk, { pinned = false, anchorRect = null, clientX, cli
     copySafeRewrite(risk, copyBtn);
   });
 
-  actions.append(insertBtn, copyBtn);
+  actions.append(insertBtn, ignoreBtn, copyBtn);
 
   const children = [
     label("Legal risk"),
@@ -884,7 +839,7 @@ function buildPanelItem(risk) {
   const insertBtn = document.createElement("button");
   insertBtn.type = "button";
   insertBtn.className = "hrl-tooltip-btn hrl-tooltip-btn-primary";
-  insertBtn.textContent = "Insert";
+  insertBtn.textContent = "Replace in draft";
   insertBtn.disabled = !risk.suggestedSafeRewrite;
   insertBtn.addEventListener("click", () => applyRewrite(risk));
 
